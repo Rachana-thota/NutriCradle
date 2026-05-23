@@ -1,0 +1,1475 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NutriCradle - AI-Powered Baby Food Planner</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&family=Poppins:wght@600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/phosphor-icons/1.4.2/css/phosphor.min.css">
+    <link rel="stylesheet" href="/index.css">
+ 
+</head>
+<body>
+    <div id="app"></div>
+
+    <!-- Alarm Modal -->
+    <div id="alarm-modal" class="hidden fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center fade-in">
+        <div class="bg-white p-8 rounded-2xl shadow-xl text-center border border-gray-200 w-full max-w-sm card">
+            <h3 class="text-2xl font-bold text-amber-600 mb-4">Time to Feed!</h3>
+            <p id="alarm-modal-text" class="text-slate-600 mb-6">It's time for a meal.</p>
+            <button id="stop-alarm-button" class="w-full bg-red-500 hover:bg-red-600 text-white font-bold py-3 px-6 rounded-xl transition-colors transform hover:scale-105">Stop Alarm</button>
+        </div>
+    </div>
+    
+    <!-- Recipe Modal -->
+    <div id="recipe-modal" class="hidden fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center fade-in p-4">
+        <div class="bg-white p-6 rounded-2xl shadow-xl w-full max-w-lg border border-gray-200 max-h-full overflow-y-auto card">
+            <div class="flex justify-between items-center mb-4">
+                <h3 id="recipe-modal-title" class="text-2xl font-bold text-amber-700">Recipe Details</h3>
+                <button id="close-recipe-modal" class="text-slate-400 hover:text-slate-600 transition-colors">
+                    <i class="ph-x-circle-fill text-3xl"></i>
+                </button>
+            </div>
+            <div class="space-y-4 text-slate-700">
+                <div>
+                    <h4 class="font-semibold text-slate-800">Ingredients:</h4>
+                    <p id="recipe-modal-ingredients" class="text-slate-600"></p>
+                </div>
+                 <div>
+                    <h4 class="font-semibold text-slate-800">Preparation:</h4>
+                    <p id="recipe-modal-recipe" class="text-slate-600"></p>
+                </div>
+                 <div>
+                    <h4 class="font-semibold text-slate-800">Safety Notes:</h4>
+                    <p id="recipe-modal-safety" class="text-slate-600"></p>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Edit Alert Modal -->
+    <div id="edit-alert-modal" class="hidden fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center fade-in">
+        <div class="bg-white p-8 rounded-2xl shadow-xl w-full max-w-sm border border-gray-200 card">
+            <h3 class="text-2xl font-bold text-amber-700 mb-6">Edit Alert Time</h3>
+            <form id="edit-alert-form">
+                <div>
+                    <label for="edit-alert-time" class="block text-sm font-medium text-slate-600 mb-2">New Alert Time</label>
+                    <input type="time" id="edit-alert-time" required class="w-full rounded-lg bg-slate-100 border-slate-300 text-slate-800 shadow-sm focus:border-amber-500 focus:ring-amber-500 transition-colors" style="color-scheme: light;">
+                </div>
+                <div class="flex gap-4 mt-6">
+                    <button type="button" id="cancel-edit-alert" class="w-full bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold py-2 px-4 rounded-lg transition-colors">Cancel</button>
+                    <button type="submit" class="w-full bg-amber-500 hover:bg-amber-600 text-white font-bold py-2 px-4 rounded-lg transition-colors">Save Changes</button>
+                </div>
+            </form>
+        </div>
+    </div>
+    
+    <!-- Edit Meal Modal -->
+    <div id="edit-meal-modal" class="hidden fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center fade-in">
+        <div class="bg-white p-8 rounded-2xl shadow-xl w-full max-w-sm border border-gray-200 card">
+            <h3 class="text-2xl font-bold text-amber-700 mb-6">Edit Logged Meal</h3>
+            <form id="edit-meal-form" class="space-y-4">
+                <div>
+                    <label for="edit-meal-food-select" class="block text-sm font-medium text-slate-600">Food</label>
+                    <select id="edit-meal-food-select" class="mt-1 block w-full rounded-lg bg-slate-100 border-slate-300 text-slate-800 shadow-sm focus:border-amber-500 focus:ring-amber-500 transition-colors"></select>
+                </div>
+                <div>
+                    <label for="edit-meal-quantity" class="block text-sm font-medium text-slate-600">Quantity (grams)</label>
+                    <input type="number" id="edit-meal-quantity" required class="mt-1 block w-full rounded-lg bg-slate-100 border-slate-300 text-slate-800 shadow-sm focus:border-amber-500 focus:ring-amber-500 transition-colors">
+                </div>
+                <div class="flex gap-4 mt-6">
+                    <button type="button" id="cancel-edit-meal" class="w-full bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold py-2 px-4 rounded-lg transition-colors">Cancel</button>
+                    <button type="submit" class="w-full bg-amber-500 hover:bg-amber-600 text-white font-bold py-2 px-4 rounded-lg transition-colors">Save Changes</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, getDoc, updateDoc, collection, addDoc, onSnapshot, query, deleteDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // --- FIREBASE INITIALIZATION ---
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-nutricradle-app';
+        let firebaseConfig;
+
+        // This object is a placeholder. Replace it with your actual Firebase config for local development.
+        const localFirebaseConfig = {
+  apiKey: "AIzaSyDZ1PryMvIOfdlit4__8WZFoPVfxi4Fnn4",
+  authDomain: "nutricradle-app.firebaseapp.com",
+  projectId: "nutricradle-app",
+  storageBucket: "nutricradle-app.firebasestorage.app",
+  messagingSenderId: "974695976723",
+  appId: "1:974695976723:web:581d40f4ee216ce50d14e6",
+  measurementId: "G-2ENYDGZ5TR"
+};
+
+        try {
+            if (typeof __firebase_config !== 'undefined' && __firebase_config !== '{}' && __firebase_config.trim() !== '""' && __firebase_config.trim() !== '') {
+                firebaseConfig = JSON.parse(__firebase_config);
+            } else {
+                firebaseConfig = localFirebaseConfig;
+            }
+        } catch (e) {
+            console.error("Firebase config parsing failed, using local fallback:", e);
+            firebaseConfig = localFirebaseConfig;
+        }
+
+        let app, auth, db;
+        
+        if (!firebaseConfig || !firebaseConfig.apiKey || firebaseConfig.apiKey.startsWith("YOUR_FIREBASE")) {
+            document.getElementById('app').innerHTML = `
+                <div class="auth-container">
+                    <div class="w-full max-w-lg bg-white p-8 rounded-2xl shadow-lg border border-red-300 card">
+                        <h2 class="text-3xl font-bold text-center text-red-600 mb-4">Firebase Not Configured</h2>
+                        <p class="text-center text-slate-600 mb-6">
+                            To run this application locally, you need to add your Firebase project configuration to the <code>index.html</code> file.
+                        </p>
+                        <ol class="list-decimal list-inside text-left text-slate-600 space-y-2">
+                            <li>Go to the <a href="https://console.firebase.google.com/" target="_blank" class="text-amber-600 hover:underline">Firebase Console</a> and create a project.</li>
+                            <li>Add a Web App to your project and copy the <code>firebaseConfig</code> object.</li>
+                            <li>Paste the copied object into the <code>localFirebaseConfig</code> variable in this file.</li>
+                        </ol>
+                    </div>
+                </div>
+            `;
+            throw new Error("Firebase configuration is missing or invalid. Please update `localFirebaseConfig`.");
+        } else {
+            app = initializeApp(firebaseConfig);
+            auth = getAuth(app);
+            db = getFirestore(app);
+        }
+
+        // --- STATIC DATA ---
+        const foods = [
+                { id: 1, name: "Rice Porridge (Kheer)", min_age_months: 6, category: "Cereal", calories_per_100g: 90, protein_per_100g: 2, iron_per_100g: 0.5, safety_notes: "Well-cooked and mashed. Introduce without sugar initially.", ingredients: "Rice, Milk, Water", recipe: "Cook 1/4 cup rice with 1 cup water/milk until very soft and mushy. Can be blended for a smoother texture." },
+                { id: 2, name: "Moong Dal Soup (Dal Pani)", min_age_months: 6, category: "Lentil", calories_per_100g: 45, protein_per_100g: 3, iron_per_100g: 0.8, safety_notes: "Strain well to get a clear soup. Excellent source of protein.", ingredients: "Moong Dal, Water, Turmeric", recipe: "Pressure cook 2 tbsp moong dal with 1.5 cups water and a pinch of turmeric. Mash and strain the water for feeding." },
+                { id: 3, name: "Steamed Apple Puree", min_age_months: 6, category: "Fruit", calories_per_100g: 52, protein_per_100g: 0.3, iron_per_100g: 0.1, safety_notes: "Steam until soft, then blend. Easy to digest.", ingredients: "Apple", recipe: "Peel, core, and chop one apple. Steam the pieces for 10-12 minutes until tender. Blend into a smooth puree." },
+                { id: 4, name: "Carrot Puree", min_age_months: 6, category: "Vegetable", calories_per_100g: 41, protein_per_100g: 0.9, iron_per_100g: 0.3, safety_notes: "Rich in Vitamin A. Ensure it's cooked thoroughly and smooth.", ingredients: "Carrot", recipe: "Peel and chop one medium carrot. Steam or boil until very tender. Blend into a smooth puree, adding water to adjust consistency." },
+                { id: 5, name: "Sweet Potato (Shakarkandi) Mash", min_age_months: 6, category: "Vegetable", calories_per_100g: 86, protein_per_100g: 1.6, iron_per_100g: 0.6, safety_notes: "Naturally sweet and packed with vitamins. Steam or boil until very soft.", ingredients: "Sweet Potato", recipe: "Peel and chop one sweet potato. Steam or boil until fork-tender. Mash well with a fork." },
+                { id: 6, name: "Banana Mash", min_age_months: 6, category: "Fruit", calories_per_100g: 89, protein_per_100g: 1.1, iron_per_100g: 0.3, safety_notes: "No cooking required. Use a ripe banana and mash well with a fork.", ingredients: "Banana", recipe: "Take a ripe banana, peel it, and mash it thoroughly with a fork until it's a soft pulp." },
+                { id: 7, name: "Ragi (Finger Millet) Porridge", min_age_months: 7, category: "Cereal", calories_per_100g: 102, protein_per_100g: 2.5, iron_per_100g: 3.9, safety_notes: "Very high in calcium and iron. Introduce slowly as it can be heavy.", ingredients: "Ragi Flour, Water", recipe: "Mix 2 tbsp ragi flour with 1/2 cup water to form a lump-free paste. Cook on low heat, stirring continuously, until it thickens." },
+                { id: 8, name: "Spinach and Dal Soup", min_age_months: 7, category: "Mixed Meal", calories_per_100g: 55, protein_per_100g: 3.5, iron_per_100g: 1.5, safety_notes: "Blend well-cooked spinach (palak) with moong dal for an iron boost.", ingredients: "Spinach, Moong Dal", recipe: "Cook a handful of spinach and 2 tbsp moong dal together until soft. Blend into a smooth soup." },
+                { id: 9, name: "Khichdi (Rice and Lentil Mash)", min_age_months: 8, category: "Mixed Meal", calories_per_100g: 110, protein_per_100g: 4, iron_per_100g: 1.2, safety_notes: "A complete meal. Can add soft vegetables like carrots or peas.", ingredients: "Rice, Lentils, Vegetables", recipe: "Pressure cook 1 tbsp rice, 1 tbsp moong dal, and finely chopped veggies with water until mushy. Mash well before serving." },
+                { id: 10, name: "Yogurt (Curd)", min_age_months: 8, category: "Dairy", calories_per_100g: 61, protein_per_100g: 3.5, iron_per_100g: 0.1, safety_notes: "Good for gut health. Use plain, full-fat yogurt without sugar.", ingredients: "Milk, Yogurt Culture", recipe: "Serve plain, homemade, full-fat yogurt. You can mix in a little fruit puree for flavor." },
+                { id: 11, name: "Sabudana (Tapioca) Kheer", min_age_months: 8, category: "Cereal", calories_per_100g: 95, protein_per_100g: 0.2, iron_per_100g: 1.6, safety_notes: "Cook until translucent and soft. Good for energy and easy to digest.", ingredients: "Tapioca Pearls, Milk", recipe: "Soak sabudana for an hour. Cook with milk on low heat until the pearls are soft and translucent. Mash slightly." },
+                { id: 12, name: "Sooji Upma (Semolina Porridge)", min_age_months: 9, category: "Cereal", calories_per_100g: 120, protein_per_100g: 3.8, iron_per_100g: 1.0, safety_notes: "Make it soft and runny. Can add finely grated vegetables.", ingredients: "Semolina, Wheat, Rava", recipe: "Lightly roast sooji. Cook with water and finely grated carrots until it's a soft, porridge-like consistency." },
+                { id: 13, name: "Mashed Paneer (Indian Cottage Cheese)", min_age_months: 9, category: "Dairy", calories_per_100g: 265, protein_per_100g: 18, iron_per_100g: 1.5, safety_notes: "Excellent source of protein. Ensure it is soft and fresh.", ingredients: "Paneer, Milk", recipe: "Crumble fresh, soft paneer and mash it. Can be served as is or with a little fruit puree." },
+                { id: 14, name: "Idli (Steamed Rice Cake)", min_age_months: 10, category: "Fermented", calories_per_100g: 130, protein_per_100g: 3, iron_per_100g: 0.7, safety_notes: "Soft, steamed, and easy to digest. Mash it with a little ghee or dal.", ingredients: "Rice, Urad Dal", recipe: "Serve soft, freshly steamed idli. Mash it with a fork and mix with a little dal water or ghee." },
+                { id: 15, name: "Beetroot and Carrot Soup", min_age_months: 7, category: "Vegetable", calories_per_100g: 43, protein_per_100g: 1.2, iron_per_100g: 0.7, safety_notes: "Gives a vibrant color and is rich in antioxidants. Steam both and blend.", ingredients: "Beetroot, Carrot", recipe: "Steam chopped beetroot and carrot until tender. Blend into a smooth soup, adding water as needed." },
+                { id: 16, name: "Oats Porridge", min_age_months: 6, category: "Cereal", calories_per_100g: 70, protein_per_100g: 2.5, iron_per_100g: 1.1, safety_notes: "Use rolled oats, not instant. Cook until very soft.", ingredients: "Rolled Oats, Water or Milk", recipe: "Cook 1/4 cup of rolled oats with 1 cup of water or milk until soft and creamy. Mash well before serving." },
+                { id: 17, name: "Vegetable Khichdi", min_age_months: 8, category: "Mixed Meal", calories_per_100g: 115, protein_per_100g: 4.5, iron_per_100g: 1.3, safety_notes: "Ensure all vegetables are finely chopped and cooked until mushy.", ingredients: "Rice, Moong Dal, Mixed Vegetables (Carrot, Peas, Beans)", recipe: "Pressure cook rice, dal, and finely chopped vegetables with a pinch of turmeric until very soft. Mash well." },
+                { id: 18, name: "Fruit Yogurt", min_age_months: 8, category: "Dairy", calories_per_100g: 75, protein_per_100g: 3, iron_per_100g: 0.1, safety_notes: "Use plain, full-fat yogurt. Mash fruits well to avoid choking.", ingredients: "Plain Yogurt, Mashed Banana or Mango", recipe: "Mix 1/2 cup of plain yogurt with 2-3 tablespoons of well-mashed ripe fruit like banana or mango." },
+                { id: 19, name: "Clear Chicken Soup", min_age_months: 8, category: "Poultry", calories_per_100g: 30, protein_per_100g: 4, iron_per_100g: 0.5, safety_notes: "Strain soup to ensure no small bones. Introduce chicken slowly.", ingredients: "Chicken bones/pieces, Carrot, Celery, Water", recipe: "Boil chicken pieces with vegetables in water for 30-40 minutes. Strain the broth carefully to get a clear soup." },
+                { id: 20, name: "Steamed Fish Puree", min_age_months: 8, category: "Fish", calories_per_100g: 90, protein_per_100g: 12, iron_per_100g: 0.7, safety_notes: "Use boneless, low-mercury fish like salmon or cod. Check carefully for bones.", ingredients: "Boneless fish fillet (e.g., Salmon)", recipe: "Steam a small piece of boneless fish until cooked through. Flake it with a fork, check for bones, and then puree with a little water." },
+                { id: 21, name: "Mashed Egg Yolk", min_age_months: 8, category: "Egg", calories_per_100g: 322, protein_per_100g: 16, iron_per_100g: 2.7, safety_notes: "Introduce only the yolk first; whites can be allergenic. Hard-boil the egg.", ingredients: "Egg", recipe: "Hard boil an egg, peel it, and separate the yolk. Mash the yolk with a little breast milk, formula, or water to get a smooth consistency." },
+                { id: 22, name: "Tomato and Carrot Soup", min_age_months: 7, category: "Vegetable", calories_per_100g: 35, protein_per_100g: 1, iron_per_100g: 0.4, safety_notes: "Blanch and peel tomatoes to reduce acidity. Cook until very soft.", ingredients: "Tomato, Carrot, Water", recipe: "Cook one peeled and chopped tomato with half a carrot in water until soft. Blend into a smooth soup and strain if needed." },
+            ];
+
+        // --- FIRESTORE API WRAPPER ---
+        const api = {
+            // AUTH
+            login: (email, password) => signInWithEmailAndPassword(auth, email, password),
+            signup: (email, password) => createUserWithEmailAndPassword(auth, email, password),
+            logout: () => signOut(auth),
+            
+            // PROFILE
+            createBabyProfile: (userId, name, dob, allergies, likes, dislikes, photoData) => {
+                const profileRef = doc(db, "artifacts", appId, "users", userId);
+                return setDoc(profileRef, {
+                    name,
+                    dob,
+                    allergies: allergies.split(',').map(a => a.trim()).filter(Boolean),
+                    likes: likes.split(',').map(a => a.trim()).filter(Boolean),
+                    dislikes: dislikes.split(',').map(a => a.trim()).filter(Boolean),
+                    photoData: photoData || `https://placehold.co/100x100/e0f2fe/0c4a6e?text=${name.charAt(0)}`,
+                });
+            },
+            getBabyProfile: async (userId) => {
+                const profileRef = doc(db, "artifacts", appId, "users", userId);
+                const docSnap = await getDoc(profileRef);
+                if (docSnap.exists()) {
+                    const data = docSnap.data();
+                    // Convert Firestore Timestamp to Date object
+                    if (data.dob && data.dob.toDate) {
+                        data.dob = data.dob.toDate();
+                    }
+                    return data;
+                }
+                return null;
+            },
+            updateBabyProfile: (userId, name, dob, allergies, likes, dislikes, photoData) => {
+                 const profileRef = doc(db, "artifacts", appId, "users", userId);
+                 const dataToUpdate = { name, dob, 
+                    allergies: allergies.split(',').map(a => a.trim()).filter(Boolean),
+                    likes: likes.split(',').map(a => a.trim()).filter(Boolean),
+                    dislikes: dislikes.split(',').map(a => a.trim()).filter(Boolean),
+                 };
+                 if (photoData) {
+                     dataToUpdate.photoData = photoData;
+                 }
+                 return updateDoc(profileRef, dataToUpdate);
+            },
+
+            // MEAL LOG (Real-time)
+            getMealLog: (userId, callback) => {
+                const mealLogCollection = collection(db, "artifacts", appId, "users", userId, "mealLog");
+                return onSnapshot(query(mealLogCollection), (snapshot) => {
+                    const meals = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                    callback(meals);
+                });
+            },
+            logMeal: (userId, foodId, quantity) => {
+                const mealLogCollection = collection(db, "artifacts", appId, "users", userId, "mealLog");
+                return addDoc(mealLogCollection, { 
+                    foodId: parseInt(foodId), 
+                    quantity_grams: parseInt(quantity), 
+                    log_date: serverTimestamp() 
+                });
+            },
+            deleteMeal: (userId, logId) => {
+                const mealDocRef = doc(db, "artifacts", appId, "users", userId, "mealLog", logId);
+                return deleteDoc(mealDocRef);
+            },
+            updateMealLog: (userId, logId, newFoodId, newQuantity) => {
+                const mealDocRef = doc(db, "artifacts", appId, "users", userId, "mealLog", logId);
+                return updateDoc(mealDocRef, {
+                    foodId: parseInt(newFoodId),
+                    quantity_grams: parseInt(newQuantity)
+                });
+            },
+            
+            // ALERTS (Real-time)
+            getAlerts: (userId, callback) => {
+                const alertsCollection = collection(db, "artifacts", appId, "users", userId, "alerts");
+                return onSnapshot(query(alertsCollection), (snapshot) => {
+                    const alerts = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                    callback(alerts);
+                });
+            },
+            setAlert: (userId, time, recurring) => {
+                const alertsCollection = collection(db, "artifacts", appId, "users", userId, "alerts");
+                return addDoc(alertsCollection, { time, enabled: true, recurring });
+            },
+            deleteAlert: (userId, alertId) => {
+                const alertDocRef = doc(db, "artifacts", appId, "users", userId, "alerts", alertId);
+                return deleteDoc(alertDocRef);
+            },
+            updateAlert: (userId, alertId, newTime) => {
+                const alertDocRef = doc(db, "artifacts", appId, "users", userId, "alerts", alertId);
+                return updateDoc(alertDocRef, { time: newTime });
+            },
+
+            // FOOD RECOMMENDATIONS (Static data, filtered)
+            getFoodRecommendations: async (babyAgeMonths, allergies = [], likes = [], dislikes = []) => {
+                return foods.filter(food => {
+                    const isAgeAppropriate = food.min_age_months <= babyAgeMonths;
+                    if (!isAgeAppropriate) return false;
+                    const searchableText = `${food.name} ${food.category} ${food.ingredients || ''}`.toLowerCase();
+                    const hasAllergy = allergies.some(allergy => searchableText.includes(allergy.trim().toLowerCase()));
+                    const hasDislikedFood = dislikes.some(dislike => searchableText.includes(dislike.trim().toLowerCase()));
+                    return !hasAllergy && !hasDislikedFood;
+                });
+            },
+
+            // GEMINI AI TOOLS
+            callGeminiChatbot: async (message, babyProfile) => {
+                const systemPrompt = `You are NutriBot...`; // Redacted for brevity
+                const apiKey = "AIzaSyCIkAnKoXH3ZPaXKa4UVgNJE05EoXA1T1U"; 
+                const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-05-20:generateContent?key=${apiKey}`;
+                
+                const payload = {
+                    contents: [{ role: "user", parts: [{ text: message }] }],
+                    systemInstruction: { parts: [{ text: systemPrompt }] },
+                };
+
+                try {
+                    const response = await fetch(apiUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+                    if (!response.ok) throw new Error(`API error: ${response.statusText}`);
+                    const result = await response.json();
+                    return result.candidates?.[0]?.content?.parts?.[0]?.text || "I'm having a little trouble thinking right now. Please try again in a moment.";
+                } catch (error) {
+                    console.error("Gemini API call failed:", error);
+                    return "Sorry, I couldn't connect to my brain. Please check your connection and try again.";
+                }
+            },
+            generateWeeklyPlan: async (babyProfile) => {
+                const apiKey = "AIzaSyCIkAnKoXH3ZPaXKa4UVgNJE05EoXA1T1U";
+                const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-05-20:generateContent?key=${apiKey}`;
+                const userQuery = `Generate a 7-day meal plan...`; // Redacted for brevity
+
+                const payload = {
+                    contents: [{ parts: [{ text: userQuery }] }],
+                    generationConfig: {
+                        responseMimeType: "application/json",
+                        responseSchema: { type: "OBJECT", properties: { "weeklyPlan": { type: "ARRAY", items: { type: "OBJECT", properties: { "day": { "type": "STRING" }, "breakfast": { "type": "STRING" }, "lunch": { "type": "STRING" }, "dinner": { "type": "STRING" } } } } } }
+                    }
+                };
+                
+                try {
+                    const response = await fetch(apiUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+                    if (!response.ok) throw new Error(`API error: ${response.statusText}`);
+                    const result = await response.json();
+                    const jsonText = result.candidates?.[0]?.content?.parts?.[0]?.text;
+                    return JSON.parse(jsonText);
+                } catch (error) {
+                    console.error("Gemini weekly plan generation failed:", error);
+                    return null;
+                }
+            },
+            analyzeTodaysMeals: async (babyProfile, mealLog) => {
+                const apiKey = "AIzaSyCIkAnKoXH3ZPaXKa4UVgNJE05EoXA1T1U";
+                const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-05-20:generateContent?key=${apiKey}`;
+                const mealList = mealLog.map(log => {
+                    const food = foods.find(f => f.id === log.foodId);
+                    return `${food.name} (${log.quantity_grams}g)`;
+                }).join(', ');
+                const userQuery = `My baby, ${babyProfile.name}, who is ${calculateAgeInMonths(babyProfile.dob)} months old, ate the following today: ${mealList}. Please provide a brief, one-paragraph nutritional analysis. Is there a good balance of protein, iron, and vitamins? Suggest one or two food types that could be added tomorrow to improve the balance. Keep the response concise and encouraging.`;
+
+                 const payload = { contents: [{ parts: [{ text: userQuery }] }] };
+
+                try {
+                    const response = await fetch(apiUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+                    if (!response.ok) throw new Error(`API error: ${response.statusText}`);
+                    const result = await response.json();
+                    return result.candidates?.[0]?.content?.parts?.[0]?.text || "I'm having trouble analyzing the meals right now. Please try again later.";
+                } catch (error) {
+                    console.error("Gemini daily analysis failed:", error);
+                    return "Sorry, I couldn't connect to my brain for the analysis. Please check your connection and try again.";
+                }
+            }
+        };
+
+        // --- GLOBAL STATE ---
+        const appState = {
+            currentPage: 'login',
+            authView: 'login',
+            user: null,
+            babyProfile: null,
+            recommendations: [],
+            mealLog: [],
+            alerts: [],
+            chatHistory: [{ sender: 'ai', text: 'Hi! I am NutriBot. How can I help you plan your baby\'s meals today?' }],
+            isChatbotLoading: false,
+            weeklyPlan: null,
+            isPlanGenerating: false,
+            nutritionAnalysis: null,
+            isAnalysisLoading: false,
+            editingAlertId: null,
+            editingMealId: null,
+            isAudioReady: false,
+            hasCleanedUp: false,
+        };
+        
+        // --- REAL-TIME LISTENER UNSUBSCRIBERS ---
+        let unsubscribeMealLog = () => {};
+        let unsubscribeAlerts = () => {};
+
+        // --- TIMEOUT MANAGEMENT ---
+        const scheduledAlerts = new Map();
+
+        // --- UTILITY FUNCTIONS ---
+        const calculateAgeInMonths = (dob) => {
+            if (!dob) return 0;
+            const today = new Date();
+            const birthDate = new Date(dob);
+            let age = (today.getFullYear() - birthDate.getFullYear()) * 12;
+            age -= birthDate.getMonth();
+            age += today.getMonth();
+            return age <= 0 ? 0 : age;
+        };
+        
+        const getBase64 = (file) => {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.readAsDataURL(file);
+                reader.onload = () => resolve(reader.result);
+                reader.onerror = error => reject(error);
+            });
+        }
+        
+        const groupMealsByDay = (mealLog) => {
+            const groups = {};
+            const today = new Date();
+            const yesterday = new Date(today);
+            yesterday.setDate(yesterday.getDate() - 1);
+
+            const todayStr = today.toDateString();
+            const yesterdayStr = yesterday.toDateString();
+
+            const sortedLog = [...mealLog].sort((a, b) => (b.log_date?.seconds || 0) - (a.log_date?.seconds || 0));
+
+            sortedLog.forEach(log => {
+                const logDate = log.log_date?.toDate ? log.log_date.toDate() : new Date();
+                const logDateStr = logDate.toDateString();
+
+                let dayKey;
+                if (logDateStr === todayStr) {
+                    dayKey = 'Today';
+                } else if (logDateStr === yesterdayStr) {
+                    dayKey = 'Yesterday';
+                } else {
+                    dayKey = logDate.toLocaleDateString(undefined, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+                }
+
+                if (!groups[dayKey]) {
+                    groups[dayKey] = [];
+                }
+                groups[dayKey].push(log);
+            });
+            return groups;
+        };
+
+        // --- RENDER FUNCTIONS (like React Components) ---
+        const App = document.getElementById('app');
+        const render = async () => {
+            if (!appState.user) {
+                App.innerHTML = LoginScreen();
+                document.getElementById('auth-form').addEventListener('submit', appState.authView === 'login' ? handleLogin : handleSignup);
+                document.getElementById('switch-auth').addEventListener('click', handleSwitchAuthView);
+                return;
+            }
+
+            if (!appState.babyProfile) {
+                App.innerHTML = ProfileSetupScreen();
+                document.getElementById('profile-setup-form').addEventListener('submit', handleCreateProfile);
+                return;
+            }
+
+            const { currentPage } = appState;
+            const babyAge = appState.babyProfile ? calculateAgeInMonths(appState.babyProfile.dob) : 0;
+            
+            App.innerHTML = `
+                <div class="main-container">
+                    ${Sidebar(currentPage)}
+                    <main class="content">
+                        ${Header(currentPage, babyAge)}
+                        <div id="page-content" class="fade-in">
+                            ${currentPage === 'dashboard' ? await Dashboard() : ''}
+                            ${currentPage === 'planner' ? Planner() : ''}
+                            ${currentPage === 'chatbot' ? Chatbot() : ''}
+                            ${currentPage === 'ai_tools' ? AITools() : ''}
+                            ${currentPage === 'alerts' ? Alerts() : ''}
+                            ${currentPage === 'settings' ? Settings() : ''}
+                        </div>
+                    </main>
+                </div>
+            `;
+
+            // Post-render actions
+            if (currentPage === 'dashboard') {
+                renderNutritionChart();
+                document.getElementById('page-content').addEventListener('click', handleShowRecipe);
+            }
+            if (currentPage === 'chatbot') {
+                document.getElementById('chat-form').addEventListener('submit', handleChatSubmit);
+                const chatMessages = document.getElementById('chat-messages');
+                chatMessages.scrollTop = chatMessages.scrollHeight;
+            }
+            if (currentPage === 'ai_tools') {
+                document.getElementById('generate-plan-btn').addEventListener('click', handleGeneratePlan);
+                document.getElementById('analyze-day-btn').addEventListener('click', handleAnalyzeDay);
+            }
+            if(currentPage === 'planner') {
+                document.getElementById('log-meal-form').addEventListener('submit', handleLogMeal);
+                document.getElementById('meal-log-list').addEventListener('click', handleMealListClick);
+            }
+            if(currentPage === 'alerts') {
+                document.getElementById('alert-form').addEventListener('submit', handleSetAlert);
+                document.getElementById('alert-list').addEventListener('click', handleAlertListClick);
+                document.getElementById('enable-audio-btn')?.addEventListener('click', () => {
+                    initAudio();
+                    appState.isAudioReady = true;
+                    render(); 
+                });
+                renderAlertList();
+            }
+            if(currentPage === 'settings') {
+                document.getElementById('settings-form').addEventListener('submit', handleUpdateSettings);
+                document.getElementById('baby-photo-file').addEventListener('change', (e) => {
+                    const file = e.target.files[0];
+                    if (file) {
+                        const preview = document.getElementById('profile-img-preview');
+                        preview.src = URL.createObjectURL(file);
+                    }
+                });
+            }
+
+            document.querySelectorAll('.nav-link').forEach(link => {
+                link.addEventListener('click', (e) => {
+                    e.preventDefault();
+                    appState.currentPage = link.dataset.page;
+                    render();
+                });
+            });
+            document.getElementById('logout-button').addEventListener('click', handleLogout);
+        };
+
+        const LoginScreen = () => {
+            const isLogin = appState.authView === 'login';
+            return `
+            <div class="auth-container fade-in">
+                <div class="w-full max-w-md bg-white p-8 rounded-2xl shadow-lg border border-gray-200 card">
+                    <div class="flex items-center justify-center mb-6">
+                        <i class="ph-baby-fill text-4xl text-amber-500"></i>
+                        <h1 class="text-3xl font-bold text-slate-800 ml-3">NutriCradle</h1>
+                    </div>
+                    <h2 class="text-2xl font-bold text-center text-slate-800 mb-2">${isLogin ? 'Welcome Back!' : 'Create Your Account'}</h2>
+                    <p class="text-center text-slate-500 mb-6">${isLogin ? 'Sign in to continue.' : 'Get started with your baby\'s nutrition plan.'}</p>
+                    <form id="auth-form" class="space-y-4">
+                        <div>
+                            <label for="email" class="block text-sm font-medium text-slate-600">Email Address</label>
+                            <input type="email" id="email" required class="mt-1 block w-full rounded-lg bg-slate-100 border-slate-300 text-slate-800 shadow-sm focus:border-amber-500 focus:ring-amber-500 transition-colors">
+                        </div>
+                        <div>
+                            <label for="password" class="block text-sm font-medium text-slate-600">Password</label>
+                            <input type="password" id="password" required class="mt-1 block w-full rounded-lg bg-slate-100 border-slate-300 text-slate-800 shadow-sm focus:border-amber-500 focus:ring-amber-500 transition-colors">
+                        </div>
+                        <div id="auth-error" class="text-red-500 text-sm"></div>
+                        <button type="submit" class="w-full bg-amber-500 text-white font-semibold py-3 px-4 rounded-lg hover:bg-amber-600 transition-colors flex justify-center items-center transform hover:scale-105">
+                            <span id="auth-button-text">${isLogin ? 'Login' : 'Sign Up'}</span>
+                            <div id="auth-spinner" class="hidden animate-spin rounded-full h-5 w-5 border-b-2 border-white"></div>
+                        </button>
+                    </form>
+                    <p class="text-center text-sm text-slate-500 mt-6">
+                        ${isLogin ? 'Don\'t have an account?' : 'Already have an account?'}
+                        <a href="#" id="switch-auth" class="font-semibold text-amber-600 hover:text-amber-500">${isLogin ? 'Sign Up' : 'Login'}</a>
+                    </p>
+                </div>
+            </div>
+            `;
+        };
+        
+        const ProfileSetupScreen = () => {
+            return `
+            <div class="auth-container fade-in">
+                <div class="w-full max-w-lg bg-white p-8 rounded-2xl shadow-lg border border-gray-200 card">
+                    <h2 class="text-3xl font-bold text-center text-slate-800 mb-2">Welcome!</h2>
+                    <p class="text-center text-slate-500 mb-6">Let's set up a profile for your little one.</p>
+                    <form id="profile-setup-form" class="space-y-4">
+                        <div>
+                            <label for="baby-name" class="block text-sm font-medium text-slate-600">Baby's Name</label>
+                            <input type="text" id="baby-name" required class="mt-1 block w-full rounded-lg bg-slate-100 border-slate-300 text-slate-800 shadow-sm focus:border-amber-500 focus:ring-amber-500 transition-colors">
+                        </div>
+                         <div>
+                            <label for="baby-dob" class="block text-sm font-medium text-slate-600">Date of Birth</label>
+                            <input type="date" id="baby-dob" required class="mt-1 block w-full rounded-lg bg-slate-100 border-slate-300 text-slate-800 shadow-sm focus:border-amber-500 focus:ring-amber-500 transition-colors" style="color-scheme: light;">
+                        </div>
+                         <div>
+                            <label for="baby-allergies" class="block text-sm font-medium text-slate-600">Known Allergies (comma-separated)</label>
+                            <input type="text" id="baby-allergies" placeholder="e.g. Dairy, Gluten" class="mt-1 block w-full rounded-lg bg-slate-100 border-slate-300 text-slate-800 shadow-sm focus:border-amber-500 focus:ring-amber-500 transition-colors">
+                        </div>
+                        <div>
+                            <label for="baby-likes" class="block text-sm font-medium text-slate-600">Likes (comma-separated)</label>
+                            <input type="text" id="baby-likes" placeholder="e.g. Sweet fruits, Yogurt" class="mt-1 block w-full rounded-lg bg-slate-100 border-slate-300 text-slate-800 shadow-sm focus:border-amber-500 focus:ring-amber-500 transition-colors">
+                        </div>
+                         <div>
+                            <label for="baby-dislikes" class="block text-sm font-medium text-slate-600">Dislikes (comma-separated)</label>
+                            <input type="text" id="baby-dislikes" placeholder="e.g. Sour tastes, Lumpy textures" class="mt-1 block w-full rounded-lg bg-slate-100 border-slate-300 text-slate-800 shadow-sm focus:border-amber-500 focus:ring-amber-500 transition-colors">
+                        </div>
+                        <div>
+                            <label for="baby-photo-file" class="block text-sm font-medium text-slate-600">Profile Photo</label>
+                            <input type="file" id="baby-photo-file" accept="image/*" class="mt-1 block w-full text-sm text-slate-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-amber-50 file:text-amber-700 hover:file:bg-amber-100">
+                        </div>
+                        <button type="submit" class="w-full bg-amber-500 text-white font-semibold py-3 px-4 rounded-lg hover:bg-amber-600 transition-colors transform hover:scale-105">Create Profile</button>
+                    </form>
+                </div>
+            </div>
+            `;
+        };
+
+        const Sidebar = (activePage) => {
+            const navItems = [
+                { page: 'dashboard', icon: 'ph-house', label: 'Dashboard' },
+                { page: 'planner', icon: 'ph-fork-knife', label: 'Meal Planner' },
+                { page: 'chatbot', icon: 'ph-chats-circle', label: 'AI Helper' },
+                { page: 'ai_tools', icon: 'ph-sparkle', label: 'AI Tools' },
+                { page: 'alerts', icon: 'ph-bell', label: 'Feeding Alerts' },
+                { page: 'settings', icon: 'ph-gear', label: 'Settings' }
+            ];
+            return `
+                <nav class="sidebar">
+                    <div class="logo flex items-center mb-10">
+                        <i class="ph-baby-fill text-3xl text-amber-500"></i>
+                        <h1 class="text-2xl font-bold text-slate-800 ml-2">NutriCradle</h1>
+                    </div>
+                    <div class="flex-grow">
+                        ${navItems.map(item => {
+                            const isActive = activePage === item.page ? 'active' : '';
+                            return `
+                                <a href="#" class="nav-link ${isActive}" data-page="${item.page}">
+                                    <i class="${item.icon}"></i>
+                                    <span>${item.label}</span>
+                                </a>
+                            `;
+                        }).join('')}
+                    </div>
+                    <div class="profile mt-auto">
+                        <div class="flex items-center min-w-0">
+                            <img src="${appState.babyProfile?.photoData}" class="w-10 h-10 rounded-full object-cover flex-shrink-0" onerror="this.src='https://placehold.co/40x40/e0f2fe/0c4a6e?text=${appState.user.email[0].toUpperCase()}'">
+                            <div class="ml-3 min-w-0">
+                                <p class="font-semibold text-slate-700 truncate" title="${appState.user.email}">${appState.user.email}</p>
+                                <a href="#" id="logout-button" class="text-sm text-amber-600 hover:underline">Logout</a>
+                            </div>
+                        </div>
+                    </div>
+                </nav>
+            `;
+        };
+        
+        const Header = (page, age) => {
+            const titles = {
+                dashboard: `Welcome Back, ${appState.babyProfile?.name}!`,
+                planner: 'Meal Planner & Food Log',
+                chatbot: 'AI-Powered Nutrition Helper',
+                ai_tools: 'AI-Powered Planning & Analysis',
+                alerts: 'Smart Feeding Alerts',
+                settings: 'Baby Profile & Settings'
+            };
+            const ageWarning = (age < 6 || age > 12) ? `<span class="text-red-500 font-semibold ml-2">(Note: App is optimized for 6-12 months)</span>` : '';
+            return `
+                <header class="mb-8">
+                    <h2 class="text-3xl font-bold text-slate-800">${titles[page]}</h2>
+                    <p class="text-slate-500 mt-1">Your baby is currently ${age} months old. ${ageWarning}</p>
+                </header>
+            `;
+        };
+
+        const Dashboard = async () => {
+            const todayLog = appState.mealLog.filter(log => {
+                const logDate = log.log_date?.toDate ? log.log_date.toDate() : new Date(log.log_date);
+                return logDate.toDateString() === new Date().toDateString();
+            });
+            const recommendationsForAge = appState.recommendations.slice(0, 3);
+            const babyAge = calculateAgeInMonths(appState.babyProfile.dob);
+
+            return `
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
+                    <!-- Baby Profile Card -->
+                    <div class="lg:col-span-1 p-6 flex flex-col items-center text-center card">
+                        <img src="${appState.babyProfile.photoData}" alt="${appState.babyProfile.name}'s photo" class="w-32 h-32 rounded-full object-cover border-4 border-amber-200 shadow-lg mb-4" onerror="this.src='https://placehold.co/128x128/e0f2fe/0c4a6e?text=${appState.babyProfile.name.charAt(0)}'">
+                        <h3 class="text-2xl font-bold text-slate-800">${appState.babyProfile.name}</h3>
+                        <p class="text-slate-500 font-semibold">${babyAge} months old</p>
+                    </div>
+
+                    <!-- Nutrition Summary -->
+                    <div class="lg:col-span-2 p-6 flex items-center justify-center card">
+                        <div>
+                            <h3 class="text-xl font-semibold text-slate-700 mb-4 text-center">Today's Nutrition Summary</h3>
+                            <div class="flex flex-col md:flex-row items-center justify-center">
+                                <div class="chart-container">
+                                    <canvas id="nutrition-chart"></canvas>
+                                </div>
+                                <div id="nutrition-stats" class="text-center md:text-left mt-4 md:mt-0 md:ml-6 text-md text-slate-600 space-y-2">
+                                ${todayLog.length === 0 ? '<p>No meals logged yet today.</p>' : ''}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Today's Recommendations -->
+                <div class="mt-6 p-6 card">
+                    <h3 class="text-xl font-semibold text-slate-700 mb-4">Meal Ideas for Today</h3>
+                    <div class="space-y-4">
+                    ${recommendationsForAge.map(food => `
+                        <div class="bg-amber-50 p-4 rounded-xl border border-amber-100 hover:bg-amber-100 transition-colors cursor-pointer" data-food-id="${food.id}">
+                            <h4 class="font-bold text-amber-800">${food.name}</h4>
+                            <p class="text-sm text-slate-600 mt-1">${food.safety_notes}</p>
+                            <div class="text-xs mt-2 flex space-x-4 text-slate-500">
+                                <span>Calories: ${food.calories_per_100g}</span>
+                                <span>Protein: ${food.protein_per_100g}g</span>
+                                <span>Iron: ${food.iron_per_100g}mg</span>
+                            </div>
+                        </div>
+                    `).join('')}
+                    ${recommendationsForAge.length === 0 ? '<p class="text-slate-500">No meal ideas available. This might be due to disliked food categories.</p>' : ''}
+                    </div>
+                </div>
+            `;
+        };
+        
+        const AITools = () => {
+             const todayLog = appState.mealLog.filter(log => {
+                const logDate = log.log_date?.toDate ? log.log_date.toDate() : new Date(log.log_date);
+                return logDate.toDateString() === new Date().toDateString();
+            });
+
+            return `
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                <!-- Weekly Meal Plan Generator -->
+                <div class="card p-6">
+                    <h3 class="text-xl font-semibold text-slate-700 mb-4">Generate a 7-Day Meal Plan</h3>
+                    <p class="text-slate-500 mb-4">Let our AI create a varied and balanced weekly meal plan for ${appState.babyProfile.name}, tailored to their age and allergies.</p>
+                    <button id="generate-plan-btn" class="w-full bg-amber-500 text-white font-semibold py-2 px-4 rounded-lg hover:bg-amber-600 transition-colors transform hover:scale-105 flex items-center justify-center" ${appState.isPlanGenerating ? 'disabled' : ''}>
+                        ${appState.isPlanGenerating ? '<i class="ph-circle-notch-bold spinner text-xl"></i><span class="ml-2">Generating...</span>' : 'Generate Plan'}
+                    </button>
+                    <div id="weekly-plan-container" class="mt-6 space-y-4">
+                    ${appState.weeklyPlan ? appState.weeklyPlan.weeklyPlan.map(day => `
+                        <div class="bg-amber-50 p-4 rounded-xl fade-in border border-amber-100">
+                            <h4 class="font-bold text-amber-700">${day.day}</h4>
+                            <ul class="text-sm text-slate-600 mt-2 list-disc list-inside">
+                                <li><strong>Breakfast:</strong> ${day.breakfast}</li>
+                                <li><strong>Lunch:</strong> ${day.lunch}</li>
+                                <li><strong>Dinner:</strong> ${day.dinner}</li>
+                            </ul>
+                        </div>
+                    `).join('') : ''}
+                    </div>
+                </div>
+                
+                <!-- Daily Nutrition Analyzer -->
+                <div class="card p-6">
+                    <h3 class="text-xl font-semibold text-slate-700 mb-4">Analyze Today's Nutrition</h3>
+                    <p class="text-slate-500 mb-4">Get AI-powered feedback on the meals you've logged today. Find out if the nutrition is balanced and get tips for tomorrow.</p>
+                    <button id="analyze-day-btn" class="w-full bg-green-500 text-white font-semibold py-2 px-4 rounded-lg hover:bg-green-600 transition-colors transform hover:scale-105 flex items-center justify-center" ${appState.isAnalysisLoading || todayLog.length === 0 ? 'disabled' : ''} title="${todayLog.length === 0 ? 'Log a meal first!' : ''}">
+                         ${appState.isAnalysisLoading ? '<i class="ph-circle-notch-bold spinner text-xl"></i><span class="ml-2">Analyzing...</span>' : 'Analyze Today\'s Meals'}
+                    </button>
+                     <div id="nutrition-analysis-container" class="mt-6">
+                        ${appState.nutritionAnalysis ? `
+                            <div class="bg-green-50 p-4 rounded-xl fade-in border border-green-200">
+                                <h4 class="font-bold text-green-700">AI Analysis</h4>
+                                <p class="text-green-800 mt-2">${appState.nutritionAnalysis}</p>
+                            </div>
+                        ` : ''}
+                     </div>
+                </div>
+            </div>
+            `;
+        };
+
+        const Planner = () => {
+            const mealGroups = groupMealsByDay(appState.mealLog);
+            return `
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <!-- Log a new meal -->
+                    <div class="card p-6">
+                        <h3 class="text-xl font-semibold text-slate-700 mb-4">Log a Meal</h3>
+                         <form id="log-meal-form" class="space-y-4">
+                            <div>
+                                <label for="food-select" class="block text-sm font-medium text-slate-600">Select Food</label>
+                                <select id="food-select" class="mt-1 block w-full rounded-lg bg-slate-100 border-slate-300 text-slate-800 shadow-sm focus:border-amber-500 focus:ring-amber-500 transition-colors">
+                                    ${appState.recommendations.map(food => `<option value="${food.id}">${food.name}</option>`).join('')}
+                                </select>
+                            </div>
+                             <div>
+                                <label for="quantity" class="block text-sm font-medium text-slate-600">Quantity (grams)</label>
+                                <input type="number" id="quantity" value="50" class="mt-1 block w-full rounded-lg bg-slate-100 border-slate-300 text-slate-800 shadow-sm focus:border-amber-500 focus:ring-amber-500 transition-colors">
+                            </div>
+                            <button type="submit" class="w-full bg-amber-500 text-white font-semibold py-3 px-4 rounded-lg hover:bg-amber-600 transition-colors transform hover:scale-105">Log Meal</button>
+                         </form>
+                    </div>
+
+                    <!-- Meal Log History -->
+                    <div class="card p-6">
+                        <h3 class="text-xl font-semibold text-slate-700 mb-4">Meal History</h3>
+                        <div id="meal-log-list" class="space-y-4 max-h-96 overflow-y-auto">
+                           ${Object.keys(mealGroups).length > 0 ? 
+                                Object.entries(mealGroups).map(([day, meals]) => `
+                                    <div>
+                                        <h4 class="font-bold text-slate-600 text-sm mb-2">${day}</h4>
+                                        <div class="space-y-2">
+                                            ${meals.map(log => {
+                                                const foodItem = foods.find(f => f.id === log.foodId);
+                                                const logDate = log.log_date?.toDate ? log.log_date.toDate() : new Date();
+                                                return `
+                                                <div class="meal-item bg-slate-50 p-3 rounded-xl hover:bg-slate-100 transition-colors group cursor-pointer border border-slate-200" data-log-id="${log.id}">
+                                                    <div class="flex justify-between items-center">
+                                                        <div>
+                                                            <p class="font-semibold text-slate-800">${foodItem?.name || 'Unknown Food'}</p>
+                                                            <p class="text-sm text-slate-500">${logDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</p>
+                                                        </div>
+                                                        <div class="meal-item-details">
+                                                            <p class="font-medium text-slate-600">${log.quantity_grams}g</p>
+                                                        </div>
+                                                        <div class="meal-item-actions hidden items-center gap-2">
+                                                            <button class="font-semibold text-amber-600 hover:text-amber-500 transition-colors" title="Change" data-meal-edit-id="${log.id}">
+                                                                Change
+                                                            </button>
+                                                            <button class="font-semibold text-red-600 hover:text-red-500 transition-colors" title="Delete" data-meal-delete-id="${log.id}">
+                                                                Delete
+                                                            </button>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                                `
+                                            }).join('')}
+                                        </div>
+                                    </div>
+                                `).join('') : 
+                                '<p class="text-slate-500">No meals logged yet.</p>'}
+                        </div>
+                    </div>
+                </div>
+            `;
+        };
+
+        const Chatbot = () => {
+            return `
+                <div class="bg-white rounded-2xl shadow-sm h-[75vh] flex flex-col border border-gray-100 card">
+                    <div id="chat-messages" class="flex-grow p-6 space-y-4 overflow-y-auto">
+                        ${appState.chatHistory.map(msg => `
+                            <div class="flex ${msg.sender === 'user' ? 'justify-end' : 'justify-start'}">
+                                <div class="chat-bubble ${msg.sender} fade-in">
+                                    ${msg.text}
+                                </div>
+                            </div>
+                        `).join('')}
+                        ${appState.isChatbotLoading ? `
+                            <div class="flex justify-start">
+                                <div class="chat-bubble ai loading"></div>
+                            </div>
+                        ` : ''}
+                    </div>
+                    <div class="p-4 border-t border-gray-200">
+                        <form id="chat-form" class="relative flex items-center">
+                            <input type="text" id="chat-input" class="flex-grow rounded-full bg-slate-100 border-slate-300 text-slate-800 shadow-sm focus:border-amber-500 focus:ring-amber-500 pl-4 pr-12 transition-colors" placeholder="Ask about allergies, meal plans...">
+                            <button type="submit" class="absolute right-1 top-1/2 -translate-y-1/2 bg-amber-500 text-white rounded-full w-9 h-9 flex items-center justify-center hover:bg-amber-600 transition-colors transform hover:scale-110">
+                                <i class="ph-paper-plane-tilt-fill"></i>
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            `;
+        };
+
+        const Alerts = () => {
+            const isAudioReady = appState.isAudioReady;
+             return `
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    ${!isAudioReady ? `
+                    <div id="enable-audio-banner" class="md:col-span-2 bg-yellow-100 border-l-4 border-yellow-500 text-yellow-700 p-4 rounded-lg card">
+                        <div class="flex">
+                            <div class="py-1"><svg class="fill-current h-6 w-6 text-yellow-500 mr-4" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"><path d="M2.93 17.07A10 10 0 1 1 17.07 2.93 10 10 0 0 1 2.93 17.07zM9 5v6h2V5H9zm0 8v2h2v-2H9z"/></svg></div>
+                            <div>
+                                <p class="font-bold">Sound is Muted</p>
+                                <p class="text-sm">Click the button to enable alarm sounds for this session. Browsers require a user interaction to play audio.</p>
+                                <button id="enable-audio-btn" class="mt-2 bg-yellow-500 hover:bg-yellow-600 text-white font-bold py-1 px-3 rounded-full text-sm">Enable Sounds</button>
+                            </div>
+                        </div>
+                    </div>
+                    ` : ''}
+                    <div class="card p-6">
+                        <h3 class="text-xl font-semibold text-slate-700 mb-4">Set a "Time-to-Feed" Alert</h3>
+                        <form id="alert-form" class="space-y-4">
+                            <div class="flex items-center gap-4">
+                                <input type="time" id="alert-time" required class="flex-grow rounded-lg bg-slate-100 border-slate-300 text-slate-800 shadow-sm focus:border-amber-500 focus:ring-amber-500 transition-colors" style="color-scheme: light;">
+                                <select id="alert-type" class="rounded-lg bg-slate-100 border-slate-300 text-slate-800 shadow-sm focus:border-amber-500 focus:ring-amber-500 transition-colors">
+                                    <option value="once">Once</option>
+                                    <option value="daily">Daily</option>
+                                </select>
+                            </div>
+                            <button type="submit" class="w-full bg-orange-500 text-white font-semibold py-3 px-4 rounded-lg hover:bg-orange-600 transition-colors transform hover:scale-105">Set Alert</button>
+                        </form>
+                    </div>
+                    <div class="card p-6">
+                        <h3 class="text-xl font-semibold text-slate-700 mb-4">Active Alerts</h3>
+                        <div id="alert-list" class="space-y-2">
+                           <!-- Active alerts will be rendered here -->
+                        </div>
+                    </div>
+                </div>
+            `;
+        };
+
+        const Settings = () => {
+            const profile = appState.babyProfile;
+            const dobString = profile.dob.toISOString().split('T')[0];
+            return `
+                <div class="max-w-xl mx-auto card p-8">
+                    <h3 class="text-xl font-semibold text-slate-700 mb-6">Update Baby's Profile</h3>
+                    <form id="settings-form" class="space-y-4">
+                        <div class="text-center">
+                             <img src="${profile.photoData}" alt="Baby's photo" id="profile-img-preview" class="w-24 h-24 rounded-full mx-auto mb-2 border-4 border-white object-cover shadow-md" onerror="this.src='https://placehold.co/100x100/e0f2fe/0c4a6e?text=Baby'">
+                            <label for="baby-photo-file" class="block text-sm font-medium text-amber-600 cursor-pointer hover:underline">
+                                Change Photo
+                                <input type="file" id="baby-photo-file" accept="image/*" class="sr-only">
+                            </label>
+                        </div>
+                        <div>
+                            <label for="baby-name" class="block text-sm font-medium text-slate-600">Baby's Name</label>
+                            <input type="text" id="baby-name" value="${profile.name}" required class="mt-1 block w-full rounded-lg bg-slate-100 border-slate-300 text-slate-800 shadow-sm focus:border-amber-500 focus:ring-amber-500 transition-colors">
+                        </div>
+                        <div>
+                            <label for="baby-dob" class="block text-sm font-medium text-slate-600">Date of Birth</label>
+                            <input type="date" id="baby-dob" value="${dobString}" required class="mt-1 block w-full rounded-lg bg-slate-100 border-slate-300 text-slate-800 shadow-sm focus:border-amber-500 focus:ring-amber-500" style="color-scheme: light;">
+                        </div>
+                        <div>
+                            <label for="baby-allergies" class="block text-sm font-medium text-slate-600">Allergies (comma-separated)</label>
+                            <input type="text" id="baby-allergies" value="${profile.allergies.join(', ')}" class="mt-1 block w-full rounded-lg bg-slate-100 border-slate-300 text-slate-800 shadow-sm focus:border-amber-500 focus:ring-amber-500 transition-colors">
+                        </div>
+                        <div>
+                            <label for="baby-likes" class="block text-sm font-medium text-slate-600">Likes (comma-separated)</label>
+                            <input type="text" id="baby-likes" value="${profile.likes.join(', ')}" class="mt-1 block w-full rounded-lg bg-slate-100 border-slate-300 text-slate-800 shadow-sm focus:border-amber-500 focus:ring-amber-500 transition-colors">
+                        </div>
+                         <div>
+                            <label for="baby-dislikes" class="block text-sm font-medium text-slate-600">Dislikes (comma-separated)</label>
+                            <input type="text" id="baby-dislikes" value="${profile.dislikes.join(', ')}" class="mt-1 block w-full rounded-lg bg-slate-100 border-slate-300 text-slate-800 shadow-sm focus:border-amber-500 focus:ring-amber-500 transition-colors">
+                        </div>
+                        <button type="submit" class="w-full bg-amber-500 text-white font-semibold py-3 px-4 rounded-lg hover:bg-amber-600 transition-colors transform hover:scale-105">Save Changes</button>
+                    </form>
+                </div>
+            `;
+        };
+
+        // --- CHART & DATA LOGIC ---
+        let nutritionChartInstance = null;
+        const renderNutritionChart = () => {
+            const ctx = document.getElementById('nutrition-chart');
+            if (!ctx) return;
+            
+            const todayLog = appState.mealLog.filter(log => {
+                const logDate = log.log_date?.toDate ? log.log_date.toDate() : new Date(log.log_date);
+                return logDate.toDateString() === new Date().toDateString();
+            });
+            let totalCalories = 0, totalProtein = 0, totalIron = 0;
+            
+            todayLog.forEach(log => {
+                const food = foods.find(f => f.id === log.foodId);
+                if (food) {
+                    const servingMultiplier = log.quantity_grams / 100;
+                    totalCalories += food.calories_per_100g * servingMultiplier;
+                    totalProtein += food.protein_per_100g * servingMultiplier;
+                    totalIron += food.iron_per_100g * servingMultiplier;
+                }
+            });
+
+            const statsEl = document.getElementById('nutrition-stats');
+            if(statsEl && todayLog.length > 0) {
+                 statsEl.innerHTML = `
+                    <p><strong>Calories:</strong> ${totalCalories.toFixed(0)} kcal</p>
+                    <p><strong>Protein:</strong> ${totalProtein.toFixed(1)} g</p>
+                    <p><strong>Iron:</strong> ${totalIron.toFixed(2)} mg</p>
+                `;
+            }
+
+            const data = {
+                labels: ['Protein (g)', 'Iron (mg)', 'Calories'],
+                datasets: [{
+                    data: [totalProtein, totalIron * 10, totalCalories / 10], // Iron & Calories scaled for visibility
+                    backgroundColor: ['#f97316', '#f59e0b', '#10b981'],
+                    hoverOffset: 4,
+                    borderWidth: 0,
+                }]
+            };
+
+            if (nutritionChartInstance) {
+                nutritionChartInstance.destroy();
+            }
+            nutritionChartInstance = new Chart(ctx, {
+                type: 'doughnut',
+                data: data,
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    cutout: '70%',
+                    plugins: {
+                        legend: { 
+                            position: 'bottom',
+                            labels: {
+                                color: '#475569' // Legend text color
+                            }
+                        },
+                        tooltip: { enabled: true }
+                    }
+                }
+            });
+        };
+
+        // --- AUDIO UTILITY ---
+        let audioCtx = null;
+        let alarmInterval = null;
+        let alarmTimeout = null;
+        
+        const initAudio = () => {
+            if (!audioCtx) {
+                try {
+                    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                    console.log("AudioContext initialized by user interaction.");
+                } catch (e) {
+                    console.error("Web Audio API is not supported in this browser.");
+                }
+            }
+            if (audioCtx && audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        };
+
+        const stopAlertSound = () => {
+            if (alarmInterval) {
+                clearInterval(alarmInterval);
+                alarmInterval = null;
+            }
+             if (alarmTimeout) {
+                clearTimeout(alarmTimeout);
+                alarmTimeout = null;
+            }
+        };
+
+        const playAlertSound = () => {
+            stopAlertSound();
+
+            if (!audioCtx || audioCtx.state !== 'running') {
+                console.warn("Audio not enabled by user yet. Skipping alarm sound.");
+                return;
+            }
+            
+            const playTone = () => {
+                if (!audioCtx) return;
+                const oscillator = audioCtx.createOscillator();
+                const gainNode = audioCtx.createGain();
+                
+                oscillator.connect(gainNode);
+                gainNode.connect(audioCtx.destination);
+                
+                oscillator.type = 'sine';
+                oscillator.frequency.setValueAtTime(600, audioCtx.currentTime);
+                gainNode.gain.setValueAtTime(0.3, audioCtx.currentTime);
+                
+                oscillator.start(audioCtx.currentTime);
+                oscillator.stop(audioCtx.currentTime + 0.5);
+            };
+
+            playTone();
+            alarmInterval = setInterval(playTone, 1000);
+        };
+        
+        // --- EVENT HANDLERS ---
+        const handleSwitchAuthView = (e) => {
+            e.preventDefault();
+            appState.authView = appState.authView === 'login' ? 'signup' : 'login';
+            render();
+        };
+
+        const handleLogin = async (e) => {
+            e.preventDefault();
+            const email = document.getElementById('email').value;
+            const password = document.getElementById('password').value;
+            const errorDiv = document.getElementById('auth-error');
+            const buttonText = document.getElementById('auth-button-text');
+            const spinner = document.getElementById('auth-spinner');
+
+            errorDiv.textContent = '';
+            buttonText.classList.add('hidden');
+            spinner.classList.remove('hidden');
+
+            try {
+                const userCredential = await api.login(email, password);
+                // Auth state change will handle the rest
+            } catch (error) {
+                errorDiv.textContent = error.message;
+                buttonText.classList.remove('hidden');
+                spinner.classList.add('hidden');
+            }
+        };
+
+        const handleSignup = async (e) => {
+            e.preventDefault();
+            const email = document.getElementById('email').value;
+            const password = document.getElementById('password').value;
+            const errorDiv = document.getElementById('auth-error');
+            const buttonText = document.getElementById('auth-button-text');
+            const spinner = document.getElementById('auth-spinner');
+
+            errorDiv.textContent = '';
+            buttonText.classList.add('hidden');
+            spinner.classList.remove('hidden');
+
+            try {
+                const userCredential = await api.signup(email, password);
+                // Auth state change will handle the rest
+            } catch (error) {
+                errorDiv.textContent = error.message;
+                buttonText.classList.remove('hidden');
+                spinner.classList.add('hidden');
+            }
+        };
+
+        const handleCreateProfile = async (e) => {
+            e.preventDefault();
+            const name = document.getElementById('baby-name').value;
+            const dob = document.getElementById('baby-dob').value;
+            const allergies = document.getElementById('baby-allergies').value;
+            const likes = document.getElementById('baby-likes').value;
+            const dislikes = document.getElementById('baby-dislikes').value;
+            const photoFile = document.getElementById('baby-photo-file').files[0];
+            
+            let photoData = null;
+            if (photoFile) {
+                photoData = await getBase64(photoFile);
+            }
+            
+            await api.createBabyProfile(appState.user.uid, name, new Date(dob), allergies, likes, dislikes, photoData);
+            await initializeAppData(appState.user);
+        };
+
+        const handleLogout = async (e) => {
+            e.preventDefault();
+            await api.logout();
+            // Auth state change will handle the rest
+        };
+
+        const handleChatSubmit = async (e) => {
+            e.preventDefault();
+            const input = document.getElementById('chat-input');
+            const message = input.value.trim();
+            if (!message || appState.isChatbotLoading) return;
+            
+            appState.chatHistory.push({ sender: 'user', text: message });
+            appState.isChatbotLoading = true;
+            input.value = '';
+            render();
+
+            const aiResponse = await api.callGeminiChatbot(message, appState.babyProfile);
+
+            appState.chatHistory.push({ sender: 'ai', text: aiResponse });
+            appState.isChatbotLoading = false;
+            render();
+        };
+        
+        const handleGeneratePlan = async () => {
+            appState.isPlanGenerating = true;
+            appState.weeklyPlan = null;
+            render();
+
+            const plan = await api.generateWeeklyPlan(appState.babyProfile);
+            appState.weeklyPlan = plan;
+            appState.isPlanGenerating = false;
+            render();
+        };
+
+        const handleAnalyzeDay = async () => {
+            appState.isAnalysisLoading = true;
+            appState.nutritionAnalysis = null;
+            render();
+
+            const todayLog = appState.mealLog.filter(log => {
+                const logDate = log.log_date?.toDate ? log.log_date.toDate() : new Date(log.log_date);
+                return logDate.toDateString() === new Date().toDateString();
+            });
+            const analysis = await api.analyzeTodaysMeals(appState.babyProfile, todayLog);
+            
+            appState.nutritionAnalysis = analysis;
+            appState.isAnalysisLoading = false;
+            render();
+        };
+        
+        const handleLogMeal = async (e) => {
+            e.preventDefault();
+            const foodId = document.getElementById('food-select').value;
+            const quantity = document.getElementById('quantity').value;
+            await api.logMeal(appState.user.uid, foodId, quantity);
+            // Real-time listener will handle the update and re-render
+        };
+
+        const handleMealListClick = (e) => {
+            const target = e.target;
+            const deleteButton = target.closest('[data-meal-delete-id]');
+            const editButton = target.closest('[data-meal-edit-id]');
+            
+            if (deleteButton) {
+                e.stopPropagation();
+                const logId = deleteButton.dataset.mealDeleteId;
+                handleDeleteMeal(logId);
+                return;
+            }
+            if (editButton) {
+                e.stopPropagation();
+                const logId = editButton.dataset.mealEditId;
+                handleEditMeal(logId);
+                return;
+            }
+            
+            const mealItem = target.closest('.meal-item');
+            if (mealItem) {
+                const allMealItems = document.querySelectorAll('#meal-log-list .meal-item');
+                allMealItems.forEach(item => {
+                    if (item !== mealItem) {
+                        item.querySelector('.meal-item-details')?.classList.remove('hidden');
+                        item.querySelector('.meal-item-actions')?.classList.add('hidden');
+                    }
+                });
+                mealItem.querySelector('.meal-item-details')?.classList.toggle('hidden');
+                mealItem.querySelector('.meal-item-actions')?.classList.toggle('hidden');
+            }
+        };
+
+        const handleDeleteMeal = async (logId) => {
+            await api.deleteMeal(appState.user.uid, logId);
+        };
+        
+        const handleEditMeal = (logId) => {
+            const meal = appState.mealLog.find(log => log.id === logId);
+            if (!meal) return;
+
+            appState.editingMealId = logId;
+            
+            const modal = document.getElementById('edit-meal-modal');
+            const select = document.getElementById('edit-meal-food-select');
+            const quantity = document.getElementById('edit-meal-quantity');
+
+            select.innerHTML = appState.recommendations.map(food => `<option value="${food.id}" ${food.id === meal.foodId ? 'selected' : ''}>${food.name}</option>`).join('');
+            quantity.value = meal.quantity_grams;
+            modal.classList.remove('hidden');
+        };
+        
+        const handleUpdateMealLogSave = async (e) => {
+            e.preventDefault();
+            if (!appState.editingMealId) return;
+
+            const newFoodId = document.getElementById('edit-meal-food-select').value;
+            const newQuantity = document.getElementById('edit-meal-quantity').value;
+
+            await api.updateMealLog(appState.editingMealId, newFoodId, newQuantity);
+            
+            document.getElementById('edit-meal-modal').classList.add('hidden');
+            appState.editingMealId = null;
+        };
+
+        const scheduleAlert = (alert) => {
+            const [hours, minutes] = alert.time.split(':').map(Number);
+            const now = new Date();
+            let alertTime = new Date(now.getFullYear(), now.getMonth(), now.getDate(), hours, minutes, 0, 0);
+
+            if (alertTime <= now) {
+                if (alert.recurring) {
+                    alertTime.setDate(alertTime.getDate() + 1);
+                } else {
+                    return; // Don't schedule past one-time alerts
+                }
+            }
+            
+            const timeout = alertTime.getTime() - now.getTime();
+            if (timeout <= 0) return;
+
+            const timeoutId = setTimeout(() => {
+                const modal = document.getElementById('alarm-modal');
+                const modalText = document.getElementById('alarm-modal-text');
+                modalText.textContent = `It's time for ${appState.babyProfile.name}'s meal.`;
+                modal.classList.remove('hidden');
+                
+                playAlertSound();
+                
+                alarmTimeout = setTimeout(() => {
+                    stopAlertSound();
+                    modal.classList.add('hidden');
+                }, 60000);
+
+                new Notification('Time to Feed!', {
+                    body: `It's time for ${appState.babyProfile.name}'s meal.`,
+                    icon: 'https://placehold.co/64x64/38BDF8/FFFFFF?text=🍼'
+                });
+
+                if (!alert.recurring) {
+                    api.deleteAlert(appState.user.uid, alert.id);
+                }
+            }, timeout);
+            
+            scheduledAlerts.set(alert.id, timeoutId);
+        };
+        
+        const handleSetAlert = async (e) => {
+            e.preventDefault();
+            const timeInput = document.getElementById('alert-time');
+            const typeInput = document.getElementById('alert-type');
+            if (!timeInput.value) return;
+            await api.setAlert(appState.user.uid, timeInput.value, typeInput.value === 'daily');
+            timeInput.value = '';
+        };
+        
+        const handleAlertListClick = (e) => {
+            const deleteButton = e.target.closest('[data-alert-delete-id]');
+            const editButton = e.target.closest('[data-alert-edit-id]');
+            
+            if (deleteButton) {
+                e.stopPropagation();
+                handleDeleteAlert(deleteButton.dataset.alertDeleteId);
+            }
+            if (editButton) {
+                e.stopPropagation();
+                handleEditAlert(editButton.dataset.alertEditId);
+            }
+        };
+
+        const handleDeleteAlert = async (alertId) => {
+            const timeoutId = scheduledAlerts.get(alertId);
+            if (timeoutId) clearTimeout(timeoutId);
+            scheduledAlerts.delete(alertId);
+            await api.deleteAlert(appState.user.uid, alertId);
+        };
+
+        const handleEditAlert = (alertId) => {
+            const alert = appState.alerts.find(a => a.id === alertId);
+            if (!alert) return;
+            appState.editingAlertId = alertId;
+            document.getElementById('edit-alert-time').value = alert.time;
+            document.getElementById('edit-alert-modal').classList.remove('hidden');
+        };
+
+        const handleUpdateAlertSave = async (e) => {
+            e.preventDefault();
+            if (!appState.editingAlertId) return;
+            const newTime = document.getElementById('edit-alert-time').value;
+            await api.updateAlert(appState.user.uid, appState.editingAlertId, newTime);
+            document.getElementById('edit-alert-modal').classList.add('hidden');
+            appState.editingAlertId = null;
+        };
+
+        const handleUpdateSettings = async (e) => {
+            e.preventDefault();
+            const name = document.getElementById('baby-name').value;
+            const dob = document.getElementById('baby-dob').value;
+            const allergies = document.getElementById('baby-allergies').value;
+            const likes = document.getElementById('baby-likes').value;
+            const dislikes = document.getElementById('baby-dislikes').value;
+            const photoFile = document.getElementById('baby-photo-file').files[0];
+            
+            let photoData = null;
+            if (photoFile) {
+                photoData = await getBase64(photoFile);
+            }
+            
+            await api.updateBabyProfile(appState.user.uid, name, new Date(dob), allergies, likes, dislikes, photoData);
+            await initializeAppData(appState.user);
+            appState.currentPage = 'dashboard';
+            render();
+        };
+
+        const renderAlertList = () => {
+            const listEl = document.getElementById('alert-list');
+            if(!listEl) return;
+            listEl.innerHTML = appState.alerts.map(alert => `
+                <div class="alert-item bg-amber-50 p-3 rounded-lg hover:bg-amber-100 transition-colors group cursor-pointer border border-amber-200" data-alert-id="${alert.id}">
+                    <div class="flex justify-between items-center">
+                        <p class="font-semibold text-amber-800">${alert.time} <span class="text-xs font-normal text-amber-600">${alert.recurring ? '(Daily)' : '(Once)'}</span></p>
+                        <div>
+                           <button class="font-semibold text-amber-600 hover:text-amber-500 transition-colors" title="Change" data-alert-edit-id="${alert.id}">Edit</button>
+                           <button class="font-semibold text-red-600 hover:text-red-500 transition-colors ml-2" title="Delete" data-alert-delete-id="${alert.id}">Delete</button>
+                        </div>
+                    </div>
+                </div>
+            `).join('') || '<p class="text-slate-500">No active alerts set.</p>';
+        };
+        
+        const handleShowRecipe = (e) => {
+            const recipeCard = e.target.closest('[data-food-id]');
+            if (!recipeCard) return;
+
+            const foodId = parseInt(recipeCard.dataset.foodId);
+            const food = foods.find(f => f.id === foodId);
+            if (!food) return;
+
+            document.getElementById('recipe-modal-title').textContent = food.name;
+            document.getElementById('recipe-modal-ingredients').textContent = food.ingredients;
+            document.getElementById('recipe-modal-recipe').textContent = food.recipe;
+            document.getElementById('recipe-modal-safety').textContent = food.safety_notes;
+
+            document.getElementById('recipe-modal').classList.remove('hidden');
+        };
+        
+        const cleanupOldMeals = (userId, meals) => {
+            const oneWeekAgo = new Date();
+            oneWeekAgo.setDate(oneWeekAgo.getDate() - 7);
+
+            meals.forEach(meal => {
+                const mealDate = meal.log_date?.toDate ? meal.log_date.toDate() : new Date();
+                if (mealDate < oneWeekAgo) {
+                    console.log(`Deleting old meal log: ${meal.id}`);
+                    api.deleteMeal(userId, meal.id);
+                }
+            });
+        };
+
+        // --- INITIALIZATION & AUTH ---
+        const initializeAppData = async (user) => {
+            appState.babyProfile = await api.getBabyProfile(user.uid);
+            
+            if (appState.babyProfile) {
+                appState.currentPage = 'dashboard';
+                const babyAge = calculateAgeInMonths(appState.babyProfile.dob);
+                appState.recommendations = await api.getFoodRecommendations(babyAge, appState.babyProfile.allergies, appState.babyProfile.likes, appState.babyProfile.dislikes);
+
+                unsubscribeMealLog();
+                unsubscribeAlerts();
+
+                unsubscribeMealLog = api.getMealLog(user.uid, (meals) => {
+                    appState.mealLog = meals;
+                    if (!appState.hasCleanedUp) {
+                        cleanupOldMeals(user.uid, meals);
+                        appState.hasCleanedUp = true;
+                    }
+                    if (['dashboard', 'planner'].includes(appState.currentPage)) render();
+                });
+
+                unsubscribeAlerts = api.getAlerts(user.uid, (alerts) => {
+                    appState.alerts = alerts;
+                    scheduledAlerts.forEach(id => clearTimeout(id));
+                    scheduledAlerts.clear();
+                    alerts.forEach(scheduleAlert);
+                    if (appState.currentPage === 'alerts') render();
+                });
+            } else {
+                appState.currentPage = 'createProfile';
+            }
+            render();
+        };
+
+        const resetAppState = () => {
+            unsubscribeMealLog();
+            unsubscribeAlerts();
+            Object.assign(appState, {
+                user: null, babyProfile: null, currentPage: 'login', authView: 'login',
+                recommendations: [], mealLog: [], alerts: [],
+                chatHistory: [{ sender: 'ai', text: 'Hi! I am NutriBot. How can I help you plan your baby\'s meals today?' }],
+                hasCleanedUp: false
+            });
+            render();
+        };
+
+        const init = () => {
+             if (Notification.permission !== 'granted' && Notification.permission !== 'denied') {
+                Notification.requestPermission();
+            }
+
+            // Central modal close logic
+            document.getElementById('stop-alarm-button').addEventListener('click', () => {
+                stopAlertSound();
+                document.getElementById('alarm-modal').classList.add('hidden');
+            });
+            document.getElementById('close-recipe-modal').addEventListener('click', () => document.getElementById('recipe-modal').classList.add('hidden'));
+            document.getElementById('edit-alert-form').addEventListener('submit', handleUpdateAlertSave);
+            document.getElementById('cancel-edit-alert').addEventListener('click', () => {
+                document.getElementById('edit-alert-modal').classList.add('hidden');
+                appState.editingAlertId = null;
+            });
+            document.getElementById('edit-meal-form').addEventListener('submit', handleUpdateMealLogSave);
+            document.getElementById('cancel-edit-meal').addEventListener('click', () => {
+                document.getElementById('edit-meal-modal').classList.add('hidden');
+                appState.editingMealId = null;
+            });
+            document.getElementById('recipe-modal').addEventListener('click', (e) => {
+                if (e.target.id === 'recipe-modal') document.getElementById('recipe-modal').classList.add('hidden');
+            });
+
+            // Authentication listener
+            onAuthStateChanged(auth, async (user) => {
+                if (user) {
+                    appState.user = user;
+                    await initializeAppData(user);
+                } else {
+                    resetAppState();
+                }
+            });
+        };
+
+        document.addEventListener('DOMContentLoaded', init);
+
+    </script>
+</body>
+</html>
+
